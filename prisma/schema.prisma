@@ -1,0 +1,191 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String           @id @default(cuid())
+  email         String           @unique
+  name          String?
+  emailVerified DateTime?
+  image         String?
+  plans         Plan[]
+  accounts      Account[]
+  onboarding    Onboarding?
+  replacement   GoalReplacement?
+  aiCalls       AiCall[]
+  createdAt     DateTime         @default(now())
+}
+
+// Auth.js: OAuth accounts (Google) and email sign-in tokens.
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// Onboarding answers saved after each step, before a plan exists.
+model Onboarding {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goals     String[]
+  questions Json? // AI call 1 output: goal types and questions
+  answers   Json? // { [questionId]: { value, skipped } }
+  followUps Json? // AI call 2 follow-up questions, at most one round
+  updatedAt DateTime @updatedAt
+}
+
+// Every AI generation, for the daily limit.
+model AiCall {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind          String // questions | plan
+  promptVersion String
+  ok            Boolean
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+enum PlanStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum GoalType {
+  SKILL
+  METRIC
+  HABIT
+  PROJECT
+}
+
+model Plan {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status        PlanStatus     @default(DRAFT)
+  startDate     DateTime       @db.Date
+  endDate       DateTime       @db.Date
+  weeklyHours   Int
+  answers       Json // onboarding answers
+  rawAi         Json // raw AI response
+  promptVersion String
+  goals         Goal[]
+  journal       JournalEntry[]
+  createdAt     DateTime       @default(now())
+  /// When the plan left ACTIVE: started over, or kept as the version before a goal was replaced
+  archivedAt    DateTime?
+
+  @@index([userId, status])
+}
+
+model Goal {
+  id              String           @id @default(cuid())
+  planId          String
+  plan            Plan             @relation(fields: [planId], references: [id], onDelete: Cascade)
+  order           Int // 0..2
+  title           String
+  type            GoalType
+  successCriteria String
+  assumptions     String[]
+  metricUnit      String?
+  metricStart     Float?
+  metricTarget    Float?
+  habitTitle      String?
+  habitPerWeek    Int?
+  /// Hours a week the plan gives this goal; a replacement goal gets the hours it frees
+  weeklyHours     Float?
+  /// The plan week the goal starts in: 1, or later for a goal that replaced another mid-plan
+  startWeek       Int              @default(1)
+  milestones      Milestone[]
+  metricLogs      MetricLog[]
+  habitLogs       HabitLog[]
+  replacement     GoalReplacement?
+}
+
+/// A goal being replaced in the active plan: the new goal's text, AI questions, answers and draft plan.
+/// One per user; applying or cancelling deletes it.
+model GoalReplacement {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goalId    String   @unique
+  goal      Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title     String
+  questions Json? // AI questions for the new goal
+  answers   Json? // { [questionId]: { value, skipped } }
+  draft     Json? // AI plan for the new goal, shown before it replaces the old one
+  updatedAt DateTime @updatedAt
+}
+
+model Milestone {
+  id     String @id @default(cuid())
+  goalId String
+  goal   Goal   @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  month  Int // 1..6
+  title  String
+  tasks  Task[]
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  milestoneId String
+  milestone   Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  week        Int // 1..26
+  title       String
+  doneAt      DateTime?
+}
+
+model MetricLog {
+  id     String   @id @default(cuid())
+  goalId String
+  goal   Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  value  Float
+  date   DateTime @db.Date
+}
+
+model HabitLog {
+  id     String   @id @default(cuid())
+  goalId String
+  goal   Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  date   DateTime @db.Date
+
+  @@unique([goalId, date])
+}
+
+model JournalEntry {
+  id     String   @id @default(cuid())
+  planId String
+  plan   Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  date   DateTime @db.Date
+  text   String
+  mood   Int?
+
+  @@unique([planId, date])
+}

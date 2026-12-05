@@ -1,0 +1,75 @@
+import { MONTH_WEEKS } from "@/lib/dates";
+import type { AiGoalType, PlanGoal, PlanResponse, QuestionsResponse } from "@/lib/ai/schemas";
+
+// Deterministic stand-ins for the model, used when AI_MOCK=1: local development
+// without an API key, and the hardcoded questions of development stage 2.
+
+export function guessGoalType(goal: string): AiGoalType {
+  const text = goal.toLowerCase();
+  if (/раз в неделю|каждый день|ежедневно|бегать|медитир|привычк/.test(text)) return "habit";
+  if (/кг|сумм|накоп|сбросить|похуде|\d/.test(text)) return "metric";
+  if (/сайт|запустить|проект|приложени|написать книгу|сделать/.test(text)) return "project";
+  return "skill";
+}
+
+const TYPE_QUESTION: Record<AiGoalType, { text: string; options: string[] }> = {
+  skill: { text: "Какой у тебя уровень сейчас?", options: ["С нуля", "База", "Средний"] },
+  metric: { text: "Какое значение сейчас и какое целевое?", options: ["Знаю оба", "Знаю только текущее"] },
+  habit: { text: "Сколько раз в неделю хочешь это делать?", options: ["2", "3", "5", "Каждый день"] },
+  project: { text: "Что значит «готово»?", options: ["Работает у меня", "Есть первые пользователи"] },
+};
+
+export function mockQuestions(goals: string[]): QuestionsResponse {
+  return {
+    goals: goals.map((goal, index) => {
+      const type = guessGoalType(goal);
+      return {
+        index,
+        type,
+        normalizedTitle: goal.slice(0, 80),
+        questions: [
+          { id: "q1", text: "Как ты поймёшь через 6 месяцев, что цель достигнута?", options: ["Есть измеримый результат", "Пока не знаю"], allowFreeText: true },
+          { id: "q2", text: "Где ты сейчас относительно этой цели?", options: ["В самом начале", "Уже есть база"], allowFreeText: true },
+          { id: "q3", text: "Что уже пробовал и что мешало?", options: ["Ничего не пробовал", "Не хватало времени"], allowFreeText: true },
+          { id: "q4", ...TYPE_QUESTION[type], allowFreeText: true },
+        ],
+      };
+    }),
+  };
+}
+
+export function mockPlan(goals: { title: string; type: AiGoalType }[], weeklyHoursBudget: number): PlanResponse {
+  const hoursPerGoal = Math.max(1, Math.floor(weeklyHoursBudget / goals.length));
+  return { followUps: [], goals: goals.map((goal) => mockGoalPlan(goal, hoursPerGoal, 1)) };
+}
+
+/** One goal's plan from `fromWeek` to week 26: a stage per remaining month, 1–2 tasks a week. */
+export function mockGoalPlan(goal: { title: string; type: AiGoalType }, weeklyHours: number, fromWeek: number): PlanGoal {
+  return {
+    title: goal.title,
+    type: goal.type,
+    successCriteria: `Через 6 месяцев: ${goal.title.toLowerCase()}`,
+    weeklyHours,
+    assumptions: ["Тестовый план: AI_MOCK=1, ответы не анализировались"],
+    milestones: MONTH_WEEKS.flatMap(([from, to], i) => {
+      if (to < fromWeek) return [];
+      const weeks = Array.from({ length: to - Math.max(from, fromWeek) + 1 }, (_, w) => Math.max(from, fromWeek) + w);
+      return [
+        {
+          month: i + 1,
+          title: `Месяц ${i + 1}: шаг к цели`,
+          tasks: weeks.flatMap((week) =>
+            week < fromWeek + 2
+              ? [{ week, title: `Неделя ${week}: короткий первый шаг` }]
+              : [
+                  { week, title: `Неделя ${week}: основная задача` },
+                  { week, title: `Неделя ${week}: повторить пройденное` },
+                ],
+          ),
+        },
+      ];
+    }),
+    metric: goal.type === "metric" ? { unit: "кг", start: 80, target: 70 } : null,
+    habit: goal.type === "habit" ? { title: "Короткая практика", timesPerWeek: 3 } : null,
+  };
+}
