@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { enabledProviders, signIn } from "@/auth";
+import { PasswordForm } from "@/components/auth/password-form";
 import { Logo } from "@/components/logo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -65,18 +66,10 @@ async function LoginStatus({ searchParams }: Pick<PageProps<"/login">, "searchPa
 function LoginForms() {
   const { google, email, dev } = enabledProviders;
 
-  if (!google && !email && !dev) {
-    return (
-      <Alert>
-        <AlertDescription>
-          Вход не настроен: задай AUTH_GOOGLE_ID/AUTH_GOOGLE_SECRET или AUTH_RESEND_KEY/AUTH_EMAIL_FROM.
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
   return (
     <>
+      <PasswordForm />
+      {(google || email) && <Or />}
       {google && (
         <form action={signInWith.bind(null, "google", undefined)}>
           <Button type="submit" variant="outline" className="w-full">
@@ -84,22 +77,28 @@ function LoginForms() {
           </Button>
         </form>
       )}
-      {google && email && <Separator />}
       {email && (
         <form action={signInWith.bind(null, "resend")} className="flex flex-col gap-2">
-          <Input name="email" type="email" placeholder="you@example.com" required autoComplete="email" />
+          <Input
+            name="email"
+            type="email"
+            placeholder="you@example.com"
+            required
+            autoComplete="email"
+            aria-label="Почта для ссылки"
+          />
           <input type="hidden" name="redirectTo" value={AFTER_LOGIN} />
-          <Button type="submit" className="w-full">
+          <Button type="submit" variant="outline" className="w-full">
             Получить ссылку на почту
           </Button>
         </form>
       )}
       {dev && (
         <>
-          {(google || email) && <Separator />}
+          <Separator />
           <form action={signInWith.bind(null, "dev")} className="flex flex-col gap-2">
-            <p className="text-xs text-muted-foreground">Вход без проверки почты — только в режиме разработки.</p>
-            <Input name="email" type="email" defaultValue="me@example.com" required />
+            <p className="text-xs text-muted-foreground">Вход без пароля — только в режиме разработки.</p>
+            <Input name="email" type="email" defaultValue="me@example.com" required aria-label="Почта для Dev-входа" />
             <input type="hidden" name="redirectTo" value={AFTER_LOGIN} />
             <Button type="submit" variant="secondary" className="w-full">
               Dev-вход
@@ -108,5 +107,15 @@ function LoginForms() {
         </>
       )}
     </>
+  );
+}
+
+function Or() {
+  return (
+    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+      <Separator className="flex-1" />
+      или
+      <Separator className="flex-1" />
+    </div>
   );
 }

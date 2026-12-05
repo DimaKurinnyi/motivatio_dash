@@ -7,6 +7,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { z } from "zod";
 import { authConfig } from "@/auth.config";
 import { db } from "@/lib/db";
+import { credentialsSchema, verifyPassword } from "@/lib/password";
 
 export const enabledProviders = {
   google: Boolean(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET),
@@ -15,7 +16,26 @@ export const enabledProviders = {
   dev: process.env.NODE_ENV === "development",
 };
 
-const providers: Provider[] = [];
+// Email + password is always on: it needs nothing but the database.
+const providers: Provider[] = [
+  Credentials({
+    id: "password",
+    name: "Пароль",
+    credentials: { email: { type: "email" }, password: { type: "password" } },
+    async authorize(credentials) {
+      const parsed = credentialsSchema.safeParse(credentials);
+      if (!parsed.success) return null;
+      const user = await db.user.findUnique({
+        where: { email: parsed.data.email },
+        select: { id: true, email: true, name: true, image: true, passwordHash: true },
+      });
+      // Always hash, even without an account, so timing does not reveal which emails exist.
+      const valid = await verifyPassword(parsed.data.password, user?.passwordHash ?? null);
+      if (!user || !valid) return null;
+      return { id: user.id, email: user.email, name: user.name, image: user.image };
+    },
+  }),
+];
 
 if (enabledProviders.google) providers.push(Google);
 

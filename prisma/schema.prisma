@@ -13,6 +13,8 @@ model User {
   name          String?
   emailVerified DateTime?
   image         String?
+  /// scrypt hash from lib/password.ts; null for accounts without a password.
+  passwordHash  String?
   plans         Plan[]
   accounts      Account[]
   onboarding    Onboarding?
