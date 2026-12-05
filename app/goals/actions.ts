@@ -134,7 +134,7 @@ export async function applyReplacement(): Promise<ActionResult> {
   // The draft starts at the week it was made in; tasks of a week that has passed would start overdue.
   if (week !== draft.fromWeek) return { error: "С тех пор началась новая неделя — пересобери план цели" };
 
-  await archiveCopyOfPlan(plan.id);
+  await archiveCopyOfPlan(plan.id, `Перед заменой цели «${replacement.goal.title}»`);
   const rows = goalRows(draft.goal, plan.id, order, draft.fromWeek);
   await db.$transaction(
     [

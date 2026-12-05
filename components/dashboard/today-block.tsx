@@ -1,4 +1,5 @@
-import { History } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, History } from "lucide-react";
 import { HabitToggle } from "@/components/dashboard/habit-toggle";
 import { TaskItem } from "@/components/dashboard/task-item";
 import { ProgressBar } from "@/components/progress-bar";
@@ -35,6 +36,7 @@ export function TodayBlock({ view }: { view: DashboardView }) {
             {" · "}
             {daysLeft > 0 ? `до конца недели ${daysLeft} ${plural(daysLeft, ["день", "дня", "дней"])}` : "последний день недели"}
           </p>
+          <ReviewLink week={view.position.week} dayOfWeek={daysBetween(from, parseDateKey(view.today)!) + 1} lastDay={daysLeft === 0} />
         </div>
       </CardHeader>
 
@@ -123,5 +125,27 @@ function TaskGroup({ goal, tasks, showWeek = false }: { goal: GoalView; tasks: T
         ))}
       </ul>
     </div>
+  );
+}
+
+/** The weekly review is due on the week's last day, and still at hand on the first day of the next. */
+function ReviewLink({ week, dayOfWeek, lastDay }: { week: number; dayOfWeek: number; lastDay: boolean }) {
+  const [href, label, prominent] = lastDay
+    ? ["/review", "Последний день недели — подведи итоги", true]
+    : dayOfWeek === 1 && week > 1
+      ? [`/review?week=${week - 1}`, `Неделя ${week - 1} закончилась — посмотри итоги`, true]
+      : ["/review", "Обзор недели", false];
+  return (
+    <Link
+      href={href}
+      className={
+        prominent
+          ? "mt-3 flex items-center justify-between gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          : "mt-2 flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+      }
+    >
+      {label}
+      <ArrowRight className={prominent ? "size-4" : "size-3.5"} />
+    </Link>
   );
 }

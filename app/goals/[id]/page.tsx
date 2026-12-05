@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Check, ChevronRight, Replace } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Replace, Sparkles } from "lucide-react";
 import { addPlanTask, renamePlanItem } from "@/app/goals/actions";
 import { AddTaskForm } from "@/components/add-task-form";
 import { DeleteMetricLog } from "@/components/dashboard/delete-metric-log";
@@ -60,12 +60,20 @@ async function GoalDetail({ params }: Pick<PageProps<"/goals/[id]">, "params">) 
               {GOAL_TYPE_LABEL[goal.type]}
             </span>
             {!view.position.finished && (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={`/goals/${goal.id}/replace`}>
-                  <Replace />
-                  Заменить цель
-                </Link>
-              </Button>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={`/replan?goal=${goal.id}`}>
+                    <Sparkles />
+                    Пересобрать с ИИ
+                  </Link>
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <Link href={`/goals/${goal.id}/replace`}>
+                    <Replace />
+                    Заменить цель
+                  </Link>
+                </Button>
+              </div>
             )}
           </div>
           <div className="flex items-start justify-between gap-4">

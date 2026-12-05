@@ -1,10 +1,13 @@
 import "server-only";
 import type { GoalType } from "@/generated/prisma/enums";
+import { planHeatmap, streak, type HeatCell, type Streak } from "@/lib/activity";
+import { getActivity } from "@/lib/activity-data";
 import { addDays, planPosition, toDateKey, weekRange, type PlanPosition } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { getJournal, type JournalEntryView } from "@/lib/journal";
 import { latestArchivedPlan } from "@/lib/plan";
 import { expectedProgress, goalProgress, overallProgress } from "@/lib/progress";
-import { getToday } from "@/lib/today";
+import { getTimeZone, getToday } from "@/lib/today";
 
 // View models for the dashboard and goal pages: plain, serializable data for client components.
 
@@ -85,11 +88,18 @@ export type DashboardView = {
   habits: HabitView[];
   /** The version "back to the previous plan" would restore, if there is one. */
   previousPlan: { archivedOn: string; goals: string[] } | null;
+  streak: Streak;
+  /** Actions per day over the plan's 26 weeks, a week per column. */
+  heatmap: HeatCell[][];
+  journalToday: JournalEntryView | null;
 };
 
+// The streak may have begun before the current plan: look back further than one plan.
+const STREAK_LOOKBACK_DAYS = 400;
+
 export async function getDashboard(userId: string): Promise<DashboardView | null> {
-  const today = await getToday();
-  const [plan, previous] = await Promise.all([
+  const [today, timeZone] = await Promise.all([getToday(), getTimeZone()]);
+  const [plan, previous, activity, journal] = await Promise.all([
     db.plan.findFirst({
       where: { userId, status: "ACTIVE" },
       include: {
@@ -107,6 +117,8 @@ export async function getDashboard(userId: string): Promise<DashboardView | null
       },
     }),
     latestArchivedPlan(userId),
+    getActivity(userId, addDays(today, -STREAK_LOOKBACK_DAYS), timeZone),
+    getJournal(userId, { since: today, take: 1 }),
   ]);
   if (!plan) return null;
 
@@ -211,5 +223,8 @@ export async function getDashboard(userId: string): Promise<DashboardView | null
     overdueTasks: allTasks.filter((t) => t.week < position.week && !t.done),
     habits: goals.flatMap((g) => (g.habit ? [g.habit] : [])),
     previousPlan: previous && { archivedOn: previous.archivedOn, goals: previous.goals },
+    streak: streak(activity, todayKey),
+    heatmap: planHeatmap(toDateKey(plan.startDate), todayKey, activity),
+    journalToday: journal.find((entry) => entry.date === todayKey) ?? null,
   };
 }

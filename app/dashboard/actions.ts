@@ -21,7 +21,7 @@ function done(): ActionResult {
 async function findTask(userId: string, taskId: string) {
   return db.task.findFirst({
     where: { id: taskId, milestone: { goal: { plan: activePlan(userId) } } },
-    select: { id: true, week: true, doneAt: true },
+    select: { id: true, week: true, doneAt: true, plannedWeek: true },
   });
 }
 
@@ -38,7 +38,11 @@ export async function moveTaskToNextWeek(taskId: string): Promise<ActionResult> 
   const task = await findTask(userId, taskId);
   if (!task) return NOT_FOUND;
   if (task.week >= PLAN_WEEKS) return { error: "Это последняя неделя плана" };
-  await db.task.update({ where: { id: task.id }, data: { week: task.week + 1 } });
+  // The first planned week stays recorded, for "moved" in the weekly review.
+  await db.task.update({
+    where: { id: task.id },
+    data: { week: task.week + 1, plannedWeek: task.plannedWeek ?? task.week },
+  });
   return done();
 }
 

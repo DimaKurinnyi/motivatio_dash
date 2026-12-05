@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PlanMenu } from "@/components/dashboard/plan-menu";
+import { StreakBadge } from "@/components/dashboard/streak-badge";
 import { PaceStatus } from "@/components/pace-status";
 import { ExpectedTickLegend, ProgressBar } from "@/components/progress-bar";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,14 +30,17 @@ export function DashboardHeader({ view }: { view: DashboardView }) {
       <CardContent className="flex flex-col gap-6 py-2">
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-10">
           <section className="flex flex-col gap-4" aria-label="Время">
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {position.finished ? "План завершён" : "Идёт план на 6 месяцев"}
-              </p>
-              <p className="text-4xl font-semibold tracking-tight">
-                День {position.day}
-                <span className="text-lg font-normal text-muted-foreground"> из {PLAN_DAYS}</span>
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm text-muted-foreground">
+                  {position.finished ? "План завершён" : "Идёт план на 6 месяцев"}
+                </p>
+                <p className="text-4xl font-semibold tracking-tight">
+                  День {position.day}
+                  <span className="text-lg font-normal text-muted-foreground"> из {PLAN_DAYS}</span>
+                </p>
+              </div>
+              <StreakBadge streak={view.streak} />
             </div>
             <MonthTimeline position={position} />
             <div className="text-sm">

@@ -1,5 +1,7 @@
-import { MONTH_WEEKS } from "@/lib/dates";
-import type { AiGoalType, PlanGoal, PlanResponse, QuestionsResponse } from "@/lib/ai/schemas";
+import type { GoalFacts } from "@/lib/ai/prompts/replan";
+import type { AiGoalType, PlanGoal, PlanResponse, QuestionsResponse, ReplanResponse } from "@/lib/ai/schemas";
+import { MONTH_WEEKS, monthForWeek, PLAN_WEEKS } from "@/lib/dates";
+import type { TaskLine } from "@/lib/replan";
 
 // Deterministic stand-ins for the model, used when AI_MOCK=1: local development
 // without an API key, and the hardcoded questions of development stage 2.
@@ -71,5 +73,37 @@ export function mockGoalPlan(goal: { title: string; type: AiGoalType }, weeklyHo
     }),
     metric: goal.type === "metric" ? { unit: "кг", start: 80, target: 70 } : null,
     habit: goal.type === "habit" ? { title: "Короткая практика", timesPerWeek: 3 } : null,
+  };
+}
+
+/**
+ * A correction that keeps the planned tasks, spreads overdue ones over the next weeks (one extra a
+ * week at most) and fills any empty week, within 1–3 tasks a week counting the ones already done.
+ */
+export function mockReplan(goals: GoalFacts[], fromWeek: number): ReplanResponse {
+  return {
+    goals: goals.map((goal) => {
+      const done = (week: number) => goal.doneAhead.filter((t) => t.week === week).length;
+      const room = (week: number) => Math.max(0, 3 - done(week));
+      const byWeek = new Map<number, TaskLine[]>();
+      for (let week = fromWeek; week <= PLAN_WEEKS; week++) {
+        byWeek.set(week, goal.upcoming.filter((t) => t.week === week).slice(0, room(week)));
+      }
+      const overdue = [...goal.overdue];
+      for (let week = fromWeek; week <= PLAN_WEEKS && overdue.length; week++) {
+        if (byWeek.get(week)!.length < room(week)) byWeek.get(week)!.push({ ...overdue.shift()!, week });
+      }
+      for (let week = fromWeek; week <= PLAN_WEEKS; week++) {
+        if (byWeek.get(week)!.length + done(week) === 0) {
+          byWeek.get(week)!.push({ week, title: `Неделя ${week}: наверстать пропущенное` });
+        }
+      }
+      return {
+        goalIndex: goal.index,
+        comment: "Тестовая корректировка (AI_MOCK=1): просроченные задачи разнесены по ближайшим неделям.",
+        milestones: goal.milestones.filter((m) => m.month >= monthForWeek(fromWeek)),
+        tasks: [...byWeek.values()].flat(),
+      };
+    }),
   };
 }

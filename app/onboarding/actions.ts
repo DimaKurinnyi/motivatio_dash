@@ -123,7 +123,10 @@ export async function acceptPlan(planId: string): Promise<{ error?: string }> {
 
   const startDate = await getToday();
   await db.$transaction([
-    db.plan.updateMany({ where: { userId, status: "ACTIVE" }, data: { status: "ARCHIVED", archivedAt: new Date() } }),
+    db.plan.updateMany({
+      where: { userId, status: "ACTIVE" },
+      data: { status: "ARCHIVED", archivedAt: new Date(), archiveNote: "Заменён новым планом" },
+    }),
     db.plan.update({
       where: { id: planId },
       data: { status: "ACTIVE", startDate, endDate: addDays(startDate, PLAN_DAYS - 1) },
@@ -153,30 +156,50 @@ export async function startOver(): Promise<never> {
     commonAnswers((plan.answers as { answers?: unknown } | null)?.answers),
   );
   await db.$transaction([
-    db.plan.update({ where: { id: plan.id }, data: { status: "ARCHIVED", archivedAt: new Date() } }),
+    db.plan.update({
+      where: { id: plan.id },
+      data: { status: "ARCHIVED", archivedAt: new Date(), archiveNote: "Пользователь начал заново" },
+    }),
     db.plan.deleteMany({ where: { userId, status: "DRAFT" } }),
     db.goalReplacement.deleteMany({ where: { userId } }),
+    db.planProposal.deleteMany({ where: { userId } }),
     db.onboarding.upsert({ where: { userId }, update: reset, create: { userId, ...reset } }),
   ]);
   revalidatePath("/", "layout");
   redirect("/onboarding");
 }
 
-/**
- * Makes the most recently archived plan active again, with its goals, tasks and marks. The plan
- * active until now (if any) goes to the archive, so the step can be undone the same way.
- */
+/** Brings back the most recently archived version of the plan. */
 export async function restorePreviousPlan(): Promise<{ error?: string }> {
   const userId = await requireUserId();
   const previous = await latestArchivedPlan(userId);
   if (!previous) return { error: "Прежних версий плана нет" };
+  return restoreVersion(userId, previous.id);
+}
 
+/** Brings back one archived version of the plan, chosen in the list of versions. */
+export async function restorePlanVersion(planId: string): Promise<{ error?: string }> {
+  const userId = await requireUserId();
+  const version = await db.plan.findFirst({ where: { id: planId, userId, status: "ARCHIVED" }, select: { id: true } });
+  if (!version) return { error: "Эта версия не найдена — обнови страницу" };
+  return restoreVersion(userId, version.id);
+}
+
+/**
+ * Makes an archived plan active again, with its goals, tasks and marks. The plan active until now
+ * (if any) goes to the archive, so the step can be undone the same way.
+ */
+async function restoreVersion(userId: string, planId: string): Promise<never> {
   await db.$transaction([
-    db.plan.updateMany({ where: { userId, status: "ACTIVE" }, data: { status: "ARCHIVED", archivedAt: new Date() } }),
-    db.plan.update({ where: { id: previous.id }, data: { status: "ACTIVE", archivedAt: null } }),
+    db.plan.updateMany({
+      where: { userId, status: "ACTIVE" },
+      data: { status: "ARCHIVED", archivedAt: new Date(), archiveNote: "Заменён другой версией" },
+    }),
+    db.plan.update({ where: { id: planId }, data: { status: "ACTIVE", archivedAt: null, archiveNote: null } }),
     db.plan.deleteMany({ where: { userId, status: "DRAFT" } }),
     db.onboarding.deleteMany({ where: { userId } }),
     db.goalReplacement.deleteMany({ where: { userId } }),
+    db.planProposal.deleteMany({ where: { userId } }),
   ]);
   revalidatePath("/", "layout");
   redirect("/dashboard");

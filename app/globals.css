@@ -10,6 +10,10 @@
   --color-goal: var(--goal);
   --color-status-good: var(--status-good);
   --color-status-warning: var(--status-warning);
+  --color-heat-1: var(--heat-1);
+  --color-heat-2: var(--heat-2);
+  --color-heat-3: var(--heat-3);
+  --color-heat-4: var(--heat-4);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
@@ -63,6 +67,12 @@
   /* Status (fixed, never themed); always shown with an icon and a label */
   --status-good: #0aac23;
   --status-warning: #fbb315;
+  /* Activity heatmap: one sequential hue (blue ramp steps 250/400/550/700), more actions = darker;
+     step 1 clears 2:1 on white so a single action still reads against an empty day */
+  --heat-1: #84b9f3;
+  --heat-2: #338ced;
+  --heat-3: #1b64be;
+  --heat-4: #0e3d7e;
   --canvas: oklch(0.968 0.007 275);
   --background: oklch(1 0 0);
   --foreground: oklch(0.21 0.02 275);
@@ -104,6 +114,11 @@
   --goal-3: #00a888;
   --status-good: #0aac23;
   --status-warning: #fbb315;
+  /* On dark the ramp runs the other way: more actions = lighter (steps 600/450/300/150) */
+  --heat-1: #1757ac;
+  --heat-2: #257de0;
+  --heat-3: #6aabf1;
+  --heat-4: #b6d5f8;
   --canvas: oklch(0.13 0.01 275);
   --background: oklch(0.17 0.01 275);
   --foreground: oklch(0.97 0.005 275);

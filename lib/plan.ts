@@ -116,7 +116,7 @@ export async function saveDraftPlan(
  * Saves a full copy of a plan as ARCHIVED: goals, stages, tasks with their done marks, metric and
  * habit logs. Taken before a change that deletes data, so the old version can be brought back.
  */
-export async function archiveCopyOfPlan(planId: string): Promise<string> {
+export async function archiveCopyOfPlan(planId: string, note: string): Promise<string> {
   const plan = await db.plan.findUniqueOrThrow({
     where: { id: planId },
     include: {
@@ -149,7 +149,7 @@ export async function archiveCopyOfPlan(planId: string): Promise<string> {
       const milestoneId = randomUUID();
       milestones.push({ ...milestone, id: milestoneId, goalId });
       for (const task of milestoneTasks) {
-        tasks.push({ milestoneId, week: task.week, title: task.title, doneAt: task.doneAt });
+        tasks.push({ milestoneId, week: task.week, title: task.title, doneAt: task.doneAt, plannedWeek: task.plannedWeek });
       }
     }
     for (const log of goalMetricLogs) metricLogs.push({ goalId, value: log.value, date: log.date });
@@ -164,6 +164,7 @@ export async function archiveCopyOfPlan(planId: string): Promise<string> {
           userId: plan.userId,
           status: "ARCHIVED",
           archivedAt: new Date(),
+          archiveNote: note,
           startDate: plan.startDate,
           endDate: plan.endDate,
           weeklyHours: plan.weeklyHours,

@@ -17,6 +17,7 @@ model User {
   accounts      Account[]
   onboarding    Onboarding?
   replacement   GoalReplacement?
+  proposal      PlanProposal?
   aiCalls       AiCall[]
   createdAt     DateTime         @default(now())
 }
@@ -101,6 +102,9 @@ model Plan {
   createdAt     DateTime       @default(now())
   /// When the plan left ACTIVE: started over, or kept as the version before a goal was replaced
   archivedAt    DateTime?
+  /// Why the plan was archived, shown in the list of versions
+  archiveNote   String?
+  proposals     PlanProposal[]
 
   @@index([userId, status])
 }
@@ -160,6 +164,8 @@ model Task {
   week        Int // 1..26
   title       String
   doneAt      DateTime?
+  /// The week the task was first planned for; set when it is moved to a later week
+  plannedWeek Int?
 }
 
 model MetricLog {
@@ -188,4 +194,21 @@ model JournalEntry {
   mood   Int?
 
   @@unique([planId, date])
+}
+
+/// AI-proposed changes to the rest of the active plan, shown for review before they are applied
+model PlanProposal {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId      String
+  plan        Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  /// One goal, or null for the whole plan
+  goalId      String?
+  note        String?
+  fromWeek    Int
+  /// The undone tasks the proposal was made for; applying is refused once they change
+  fingerprint String
+  data        Json
+  createdAt   DateTime @default(now())
 }

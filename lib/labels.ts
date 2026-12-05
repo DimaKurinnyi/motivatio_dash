@@ -13,3 +13,8 @@ export const AI_GOAL_TYPE_LABEL: Record<string, string> = {
   habit: "Привычка",
   project: "Проект",
 };
+
+export const JOURNAL_MAX_LENGTH = 500;
+
+/** The 1–5 mark of a journal day. */
+export const MOOD_LABELS = ["тяжёлый день", "так себе", "нормально", "хороший день", "отличный день"];

@@ -178,6 +178,72 @@ function checkPlanGoal(goal: PlanGoal, at: string, issue: (message: string) => v
   }
 }
 
+// ---- Correcting a running plan from what was actually done ----
+
+export const replanModelSchema = z.object({
+  goals: z.array(
+    z.object({
+      goalIndex: z.number().int(),
+      comment: z.string(),
+      milestones: z.array(z.object({ month: z.number().int(), title: z.string() })),
+      tasks: z.array(z.object({ week: z.number().int(), title: z.string() })),
+    }),
+  ),
+});
+export type ReplanResponse = z.infer<typeof replanModelSchema>;
+
+/**
+ * The new rest of the plan for the goals in scope: a stage per month from the current one, tasks for
+ * weeks `fromWeek`..26. Done tasks stay in the plan, so a week's new tasks plus the ones already done
+ * in it must come to 1–3.
+ */
+export function replanStrictSchema(options: {
+  goalIndexes: number[];
+  fromWeek: number;
+  /** goalIndex → week → tasks of that week already done. */
+  doneAhead: Record<number, Record<number, number>>;
+}) {
+  const { goalIndexes, fromWeek, doneAhead } = options;
+  const firstMonth = monthForWeek(fromWeek);
+  return replanModelSchema.superRefine((data, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+    const got = data.goals.map((g) => g.goalIndex).sort((a, b) => a - b);
+    if (got.join() !== [...goalIndexes].sort((a, b) => a - b).join()) {
+      issue(`Нужны цели с goalIndex ${goalIndexes.join(", ")}, каждая один раз; получено ${got.join(", ") || "ничего"}`);
+    }
+    for (const goal of data.goals) {
+      const at = `Цель ${goal.goalIndex}`;
+      if (goal.comment.trim().length === 0) issue(`${at}: пустой comment`);
+      if (goal.comment.length > 400) issue(`${at}: comment длиннее 400 символов`);
+      const months = goal.milestones.map((m) => m.month).sort((a, b) => a - b);
+      if (months.length !== PLAN_MONTHS - firstMonth + 1 || months.some((m, i) => m !== firstMonth + i)) {
+        issue(`${at}: нужно ровно ${PLAN_MONTHS - firstMonth + 1} этапов с month ${firstMonth}..${PLAN_MONTHS}`);
+      }
+      for (const m of goal.milestones) if (m.title.trim().length === 0) issue(`${at}: пустое название этапа`);
+
+      const perWeek = new Map<number, number>();
+      for (const task of goal.tasks) {
+        if (task.title.trim().length === 0) issue(`${at}: пустое название задачи`);
+        if (task.title.length > 120) issue(`${at}: задача «${task.title.slice(0, 30)}…» длиннее 120 символов`);
+        if (task.week < fromWeek || task.week > PLAN_WEEKS) {
+          issue(`${at}: неделя ${task.week} вне диапазона ${fromWeek}..${PLAN_WEEKS}`);
+        }
+        perWeek.set(task.week, (perWeek.get(task.week) ?? 0) + 1);
+      }
+      for (let week = fromWeek; week <= PLAN_WEEKS; week++) {
+        const done = doneAhead[goal.goalIndex]?.[week] ?? 0;
+        const count = perWeek.get(week) ?? 0;
+        const max = Math.max(0, 3 - done);
+        if (count > max || count + done < 1) {
+          issue(
+            `${at}: на неделе ${week} ${count} новых задач${done ? ` и ${done} уже сделано` : ""}; нужно ${done ? `не больше ${max} новых и всего 1–3` : "1–3"}`,
+          );
+        }
+      }
+    }
+  });
+}
+
 /** Turns a Zod error into short lines the model can act on during the retry. */
 export function describeIssues(error: z.ZodError, limit = 15): string[] {
   const lines = error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message));

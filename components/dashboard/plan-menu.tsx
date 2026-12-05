@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ChevronDown, History, Loader2, RotateCcw } from "lucide-react";
+import { ChevronDown, GitBranch, History, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { restorePreviousPlan, startOver } from "@/app/onboarding/actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +21,7 @@ type Props = {
   previousPlan: { archivedOn: string; goals: string[] } | null;
 };
 
-/** Changing the plan as a whole: replace one goal, start over with all three, or go back a version. */
+/** Changing the plan as a whole: replace one goal, correct it with AI, start over, or go back a version. */
 export function PlanMenu({ goals, previousPlan }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -70,12 +70,25 @@ export function PlanMenu({ goals, previousPlan }: Props) {
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/replan">
+              <Sparkles />
+              Скорректировать план с ИИ
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           {previousPlan && (
             <DropdownMenuItem onSelect={confirmRestore}>
               <History />
               Вернуть прошлую версию плана
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem asChild>
+            <Link href="/versions">
+              <GitBranch />
+              Все версии плана
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={confirmStartOver}>
             <RotateCcw />
             Начать заново все три…

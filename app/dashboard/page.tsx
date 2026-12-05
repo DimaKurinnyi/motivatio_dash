@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { ActivityCard, JournalCard } from "@/components/dashboard/activity-card";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { GoalCard } from "@/components/dashboard/goal-cards";
 import { TodayBlock } from "@/components/dashboard/today-block";
@@ -24,7 +25,11 @@ async function Dashboard() {
     <div className="flex flex-col gap-6">
       <DashboardHeader view={view} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <TodayBlock view={view} />
+        <div className="flex flex-col gap-6">
+          <TodayBlock view={view} />
+          <ActivityCard view={view} />
+          <JournalCard view={view} />
+        </div>
         <div className="flex flex-col gap-6">
           {view.goals.map((goal) => (
             <GoalCard key={goal.id} goal={goal} view={view} />

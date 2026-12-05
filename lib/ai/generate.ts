@@ -33,7 +33,7 @@ export function isAiMock(): boolean {
 
 type GenerateOptions<T> = {
   userId: string;
-  kind: "questions" | "plan" | "replace-questions" | "replace-plan";
+  kind: "questions" | "plan" | "replace-questions" | "replace-plan" | "replan";
   promptVersion: string;
   system: string;
   prompt: string;
