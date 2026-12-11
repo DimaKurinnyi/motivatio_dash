@@ -21,6 +21,8 @@ model User {
   replacement   GoalReplacement?
   proposal      PlanProposal?
   aiCalls       AiCall[]
+  healthDays    HealthDay[]
+  workouts      Workout[]
   createdAt     DateTime         @default(now())
 }
 
@@ -213,4 +215,48 @@ model PlanProposal {
   fingerprint String
   data        Json
   createdAt   DateTime @default(now())
+}
+
+enum WorkoutType {
+  RUN
+  WALK
+  CYCLING
+  STRENGTH
+  SWIM
+  YOGA
+  OTHER
+}
+
+/// The daily health check-in, one row per user and day. It belongs to the user, not to a plan,
+/// so the history survives starting over or replacing a goal. Every field is optional.
+model HealthDay {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  /// Calories eaten, kcal
+  caloriesIn Int?
+  steps      Int?
+  sleepHours Float?
+  /// kg
+  weight     Float?
+  /// 1..5
+  energy     Int?
+
+  @@unique([userId, date])
+}
+
+/// A workout on a day; a day can have several.
+model Workout {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime    @db.Date
+  type        WorkoutType
+  minutes     Int
+  /// Calories burned, kcal, when known
+  caloriesOut Int?
+  createdAt   DateTime    @default(now())
+
+  @@index([userId, date])
 }

@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 export function AppHeader({ nav = true }: { nav?: boolean }) {
   return (
     <header className="border-b bg-card">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-6">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-1 px-3 sm:gap-2 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-6">
           <Link href="/dashboard" className="flex shrink-0 items-center gap-2 font-semibold" aria-label="Цели на 6 месяцев">
             <Logo />
             <span className={nav ? "max-md:hidden" : undefined}>Цели на 6 месяцев</span>

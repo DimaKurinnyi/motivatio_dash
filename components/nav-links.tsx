@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/dashboard", label: "Дашборд" },
   { href: "/review", label: "Неделя" },
   { href: "/journal", label: "Журнал" },
+  { href: "/health", label: "Здоровье" },
 ];
 
 /**
@@ -29,7 +30,7 @@ function CurrentNavList() {
 
 function NavList({ pathname }: { pathname: string | null }) {
   return (
-    <nav aria-label="Разделы" className="flex items-center gap-0.5">
+    <nav aria-label="Разделы" className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
       {LINKS.map(({ href, label }) => {
         const current = pathname !== null && (pathname === href || pathname.startsWith(`${href}/`));
         return (
@@ -38,7 +39,7 @@ function NavList({ pathname }: { pathname: string | null }) {
             href={href}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground sm:px-3",
+              "shrink-0 rounded-md px-1.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground sm:px-3",
               current && "bg-muted font-medium text-foreground",
             )}
           >
