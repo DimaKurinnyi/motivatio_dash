@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { todayInTimeZone, toDateKey } from "@/lib/dates";
 import { ImportError, parseImport } from "@/lib/health-import";
 import { saveImport } from "@/lib/health-import-data";
 import { userForRequest } from "@/lib/import-token";
@@ -22,7 +23,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const saved = await saveImport(userId, parseImport(body));
+    // No date in the request means today, in the app's default time zone (the phone's is unknown here).
+    const today = toDateKey(todayInTimeZone(process.env.DEFAULT_TZ || "UTC"));
+    const saved = await saveImport(userId, parseImport(body, today));
     revalidatePath("/", "layout");
     const summary = saved
       .map((d) => `${d.date}: ${[...d.fields, ...(d.workouts ? [`тренировок ${d.workouts}`] : [])].join(", ") || "нечего сохранять"}`)

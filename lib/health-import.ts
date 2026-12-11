@@ -27,18 +27,21 @@ export class ImportError extends Error {}
 
 const MAX_DAYS = 31;
 
-/** `{ date, steps, ... }` for one day, or `{ days: [...] }` for several. */
-export function parseImport(body: unknown): ImportedDay[] {
+/**
+ * `{ date, steps, ... }` for one day, or `{ days: [...] }` for several. Without a date the day is
+ * `today`: a Shortcut run in the evening then needs no date-formatting step.
+ */
+export function parseImport(body: unknown, today: string): ImportedDay[] {
   if (!isObject(body)) throw new ImportError("Ожидается JSON-объект");
   const raw = Array.isArray(body.days) ? body.days : [body];
   if (raw.length === 0) throw new ImportError("Нет ни одного дня");
   if (raw.length > MAX_DAYS) throw new ImportError(`Не больше ${MAX_DAYS} дней за раз`);
-  return raw.map((day, i) => parseDay(day, raw.length > 1 ? `День ${i + 1}: ` : ""));
+  return raw.map((day, i) => parseDay(day, today, raw.length > 1 ? `День ${i + 1}: ` : ""));
 }
 
-function parseDay(raw: unknown, where: string): ImportedDay {
+function parseDay(raw: unknown, today: string, where: string): ImportedDay {
   if (!isObject(raw)) throw new ImportError(`${where}ожидается объект`);
-  const date = parseDate(raw.date);
+  const date = raw.date === undefined || raw.date === null || raw.date === "" ? today : parseDate(raw.date);
   if (!date) throw new ImportError(`${where}нужна дата в виде ГГГГ-ММ-ДД, пришло: ${short(raw.date)}`);
 
   const day: ImportedDay = { date };
@@ -116,10 +119,13 @@ export function toNumber(value: unknown): number | null {
   return match ? Number(match[0].replace(",", ".")) : null;
 }
 
-/** "2026-12-11", or the date part of "2026-12-11T22:00:00+01:00" (the phone's own day). */
+/** "2026-12-11", "11.12.2026", or the date part of "2026-12-11T22:00:00+01:00" (the phone's own day). */
 function parseDate(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const key = value.trim().slice(0, 10);
+  const text = value.trim();
+  // "12.12.2026": how a Russian-locale iPhone writes a date inserted as is.
+  const ru = text.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  const key = ru ? `${ru[3]}-${ru[2].padStart(2, "0")}-${ru[1].padStart(2, "0")}` : text.slice(0, 10);
   return parseDateKey(key) ? key : null;
 }
 
