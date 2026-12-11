@@ -7,7 +7,14 @@ import { WORKOUT_TYPES } from "@/lib/labels";
 
 export type WorkoutType = (typeof WORKOUT_TYPES)[number];
 
-export type WorkoutView = { id: string; type: WorkoutType; minutes: number; caloriesOut: number | null };
+export type WorkoutView = {
+  id: string;
+  type: WorkoutType;
+  minutes: number;
+  caloriesOut: number | null;
+  /** Came from Apple Health rather than typed in. */
+  imported: boolean;
+};
 
 export type HealthValues = {
   /** Calories eaten, kcal. */
@@ -20,7 +27,12 @@ export type HealthValues = {
   energy: number | null;
 };
 
-export type HealthDayView = HealthValues & { date: string; workouts: WorkoutView[] };
+export type HealthDayView = HealthValues & {
+  date: string;
+  /** Calories burned by moving, imported from Apple Health; not part of the check-in form. */
+  activeCalories: number | null;
+  workouts: WorkoutView[];
+};
 
 /** How many days back the diary can be filled in or corrected, today included. */
 export const HEALTH_EDIT_DAYS = 30;
@@ -50,6 +62,11 @@ export function isEmpty(values: HealthValues): boolean {
   return VALUE_KEYS.every((key) => values[key] === null);
 }
 
+/** Any check-in value, imported activity or workout. */
+export function hasData(day: HealthDayView): boolean {
+  return !isEmpty(day) || day.activeCalories !== null || day.workouts.length > 0;
+}
+
 /** A key that changes when any check-in value does, to reset a form showing them. */
 export function formKey(values: HealthValues | undefined): string {
   return values ? VALUE_KEYS.map((key) => values[key] ?? "").join("|") : "";
@@ -71,7 +88,7 @@ export function fillDays(days: HealthDayView[], from: Date, to: Date): HealthDay
   const result: HealthDayView[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const key = toDateKey(date);
-    result.push(byDate.get(key) ?? { date: key, ...EMPTY_VALUES, workouts: [] });
+    result.push(byDate.get(key) ?? { date: key, ...EMPTY_VALUES, activeCalories: null, workouts: [] });
   }
   return result;
 }
@@ -107,7 +124,7 @@ export function summarize(days: HealthDayView[]): HealthSummary {
     workoutMinutes: workouts.reduce((sum, w) => sum + w.minutes, 0),
     caloriesOut: workouts.reduce((sum, w) => sum + (w.caloriesOut ?? 0), 0),
     weight: weighed ? { value: weighed.weight!, date: weighed.date } : null,
-    loggedDays: days.filter((day) => !isEmpty(day) || day.workouts.length > 0).length,
+    loggedDays: days.filter(hasData).length,
   };
 }
 

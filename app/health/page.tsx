@@ -1,10 +1,12 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CalorieCard } from "@/components/health/calorie-card";
 import { HealthChart } from "@/components/health/health-chart";
 import { HealthDayForm } from "@/components/health/health-day-form";
 import { HealthProfileForm } from "@/components/health/health-profile-form";
+import { IphoneImport } from "@/components/health/iphone-import";
 import { HealthSummaryTiles } from "@/components/health/health-summary";
 import { WorkoutList } from "@/components/health/workout-list";
 import { Button } from "@/components/ui/button";
@@ -14,7 +16,7 @@ import { getCalories, weightGoalChoices } from "@/lib/body-data";
 import { addDays, toDateKey } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { formatNumber, formatWeekdayDateKey } from "@/lib/format";
-import { EMPTY_VALUES, editableDate, formKey, fillDays, HEALTH_EDIT_DAYS, isEmpty, summarize, type HealthDayView } from "@/lib/health";
+import { EMPTY_VALUES, editableDate, formKey, fillDays, HEALTH_EDIT_DAYS, hasData, summarize, type HealthDayView } from "@/lib/health";
 import { getHealthDays } from "@/lib/health-data";
 import { ENERGY_LABELS, WORKOUT_TYPE_LABEL } from "@/lib/labels";
 import { requireUserId } from "@/lib/session";
@@ -45,11 +47,13 @@ async function Health({ searchParams }: Pick<PageProps<"/health">, "searchParams
   const todayKey = toDateKey(today);
 
   const from = addDays(today, -(CHART_DAYS - 1));
-  const [stored, calories, profile, goalChoices] = await Promise.all([
+  const [stored, calories, profile, goalChoices, importKey, endpoint] = await Promise.all([
     getHealthDays(userId, from, today),
     getCalories(userId, today),
     db.healthProfile.findUnique({ where: { userId }, select: { heightCm: true, birthYear: true, sex: true, activity: true } }),
     weightGoalChoices(userId),
+    db.importToken.findUnique({ where: { userId }, select: { prefix: true, createdAt: true, lastUsedAt: true } }),
+    importEndpoint(),
   ]);
   const days = fillDays(stored, from, today);
   const day = days.find((d) => d.date === dateKey)!;
@@ -116,6 +120,29 @@ async function Health({ searchParams }: Pick<PageProps<"/health">, "searchParams
 
       <HistoryTable days={days} />
 
+      <section aria-labelledby="iphone" className="flex scroll-mt-20 flex-col gap-3">
+        <div>
+          <h2 id="iphone" className="text-lg font-semibold">
+            Импорт с iPhone
+          </h2>
+          <p className="text-sm text-muted-foreground">Шаги, сон, вес и тренировки с браслета — через «Здоровье» и «Быструю команду».</p>
+        </div>
+        <Card>
+          <CardContent>
+            <IphoneImport
+              endpoint={endpoint}
+              keyInfo={
+                importKey && {
+                  prefix: importKey.prefix,
+                  createdAt: importKey.createdAt.toISOString(),
+                  lastUsedAt: importKey.lastUsedAt?.toISOString() ?? null,
+                }
+              }
+            />
+          </CardContent>
+        </Card>
+      </section>
+
       <section aria-labelledby="profile" className="flex scroll-mt-20 flex-col gap-3">
         <div>
           <h2 id="profile" className="text-lg font-semibold">
@@ -165,7 +192,7 @@ function ChartCard({ title, unit, children }: { title: string; unit: string; chi
 
 /** Every logged day, newest first: the table view behind the charts, and a way to open a day for editing. */
 function HistoryTable({ days }: { days: HealthDayView[] }) {
-  const logged = days.filter((d) => !isEmpty(d) || d.workouts.length > 0).reverse();
+  const logged = days.filter(hasData).reverse();
   const cell = (value: number | null) => (value === null ? "—" : formatNumber(value));
   return (
     <section aria-labelledby="history-title" className="flex flex-col gap-3">
@@ -184,6 +211,9 @@ function HistoryTable({ days }: { days: HealthDayView[] }) {
                 <th className="px-3 py-2 font-normal">День</th>
                 <th className="px-3 py-2 text-right font-normal">Ккал</th>
                 <th className="px-3 py-2 text-right font-normal">Шаги</th>
+                <th className="px-3 py-2 text-right font-normal" title="Активная энергия из «Здоровья»">
+                  Движение, ккал
+                </th>
                 <th className="px-3 py-2 text-right font-normal">Сон, ч</th>
                 <th className="px-3 py-2 text-right font-normal">Вес, кг</th>
                 <th className="px-3 py-2 text-right font-normal">Энергия</th>
@@ -200,6 +230,7 @@ function HistoryTable({ days }: { days: HealthDayView[] }) {
                   </td>
                   <td className="px-3 py-2 text-right">{cell(d.caloriesIn)}</td>
                   <td className="px-3 py-2 text-right">{cell(d.steps)}</td>
+                  <td className="px-3 py-2 text-right">{cell(d.activeCalories)}</td>
                   <td className="px-3 py-2 text-right">{cell(d.sleepHours)}</td>
                   <td className="px-3 py-2 text-right">{cell(d.weight)}</td>
                   <td className="px-3 py-2 text-right" title={d.energy ? ENERGY_LABELS[d.energy - 1] : undefined}>
@@ -218,4 +249,12 @@ function HistoryTable({ days }: { days: HealthDayView[] }) {
       )}
     </section>
   );
+}
+
+/** This site's import address, as the browser reached it (so it is right on Vercel and locally). */
+async function importEndpoint(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}/api/health/import`;
 }

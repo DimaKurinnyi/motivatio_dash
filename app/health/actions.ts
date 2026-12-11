@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ACTIVITY_LEVELS, type ActivityLevel, type Sex } from "@/lib/body";
 import { syncWeightToGoal } from "@/lib/body-data";
 import { db } from "@/lib/db";
+import { createImportToken } from "@/lib/import-token";
 import { editableDate, healthValuesSchema, isEmpty, workoutSchema, type HealthValues, type WorkoutType } from "@/lib/health";
 import { requireUserId } from "@/lib/session";
 import { getToday } from "@/lib/today";
@@ -28,7 +29,9 @@ export async function saveHealthDay(dateKey: string, values: HealthValues): Prom
 
   const before = await db.healthDay.findUnique({ where: { userId_date: { userId, date } }, select: { weight: true } });
   if (isEmpty(parsed.data)) {
-    await db.healthDay.deleteMany({ where: { userId, date } });
+    // Clear the check-in; the row goes only if nothing imported is left on it.
+    await db.healthDay.updateMany({ where: { userId, date }, data: parsed.data });
+    await db.healthDay.deleteMany({ where: { userId, date, activeCalories: null } });
   } else {
     await db.healthDay.upsert({
       where: { userId_date: { userId, date } },
@@ -95,4 +98,19 @@ export async function setBodyGoal(goalId: string | null): Promise<ActionResult> 
     goals.map((g) => db.goal.update({ where: { id: g.id }, data: { bodyWeight: g.id === goalId } })),
   );
   return done();
+}
+
+/** A new import key for the iPhone Shortcut; returned once, the old key stops working. */
+export async function createImportKey(): Promise<{ token?: string; error?: string }> {
+  const userId = await requireUserId();
+  const token = await createImportToken(userId);
+  revalidatePath("/health");
+  return { token };
+}
+
+export async function revokeImportKey(): Promise<ActionResult> {
+  const userId = await requireUserId();
+  await db.importToken.deleteMany({ where: { userId } });
+  revalidatePath("/health");
+  return {};
 }

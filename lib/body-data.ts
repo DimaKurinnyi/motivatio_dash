@@ -136,6 +136,6 @@ export async function syncGoalToDiary(userId: string, goalId: string, date: Date
   await db.healthDay.updateMany({ where: { userId, date }, data: { weight: null } });
   // A day left with no value at all goes, as it would when cleared in the diary.
   await db.healthDay.deleteMany({
-    where: { userId, date, caloriesIn: null, steps: null, sleepHours: null, weight: null, energy: null },
+    where: { userId, date, caloriesIn: null, steps: null, sleepHours: null, weight: null, energy: null, activeCalories: null },
   });
 }

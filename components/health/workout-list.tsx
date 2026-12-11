@@ -38,6 +38,7 @@ function WorkoutRow({ workout }: { workout: WorkoutView }) {
           {" "}
           · {workout.minutes} мин
           {workout.caloriesOut !== null && <> · {formatNumber(workout.caloriesOut)} ккал</>}
+          {workout.imported && <> · из «Здоровья»</>}
         </span>
       </span>
       <Button

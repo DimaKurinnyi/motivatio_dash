@@ -23,6 +23,7 @@ model User {
   aiCalls       AiCall[]
   healthDays    HealthDay[]
   healthProfile HealthProfile?
+  importToken   ImportToken?
   workouts      Workout[]
   createdAt     DateTime         @default(now())
 }
@@ -234,18 +235,20 @@ enum WorkoutType {
 /// The daily health check-in, one row per user and day. It belongs to the user, not to a plan,
 /// so the history survives starting over or replacing a goal. Every field is optional.
 model HealthDay {
-  id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date       DateTime @db.Date
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date           DateTime @db.Date
   /// Calories eaten, kcal
-  caloriesIn Int?
-  steps      Int?
-  sleepHours Float?
+  caloriesIn     Int?
+  steps          Int?
+  sleepHours     Float?
   /// kg
-  weight     Float?
+  weight         Float?
   /// 1..5
-  energy     Int?
+  energy         Int?
+  /// Calories burned by moving, from Apple Health ("Active Energy"); shown, not added to the budget
+  activeCalories Int?
 
   @@unique([userId, date])
 }
@@ -260,8 +263,13 @@ model Workout {
   minutes     Int
   /// Calories burned, kcal, when known
   caloriesOut Int?
+  /// "manual", or "apple-health" for an imported one
+  source      String      @default("manual")
+  /// The importer's id for the workout, so importing the same day again doesn't duplicate it
+  externalId  String?
   createdAt   DateTime    @default(now())
 
+  @@unique([userId, externalId])
   @@index([userId, date])
 }
 
@@ -287,4 +295,16 @@ model HealthProfile {
   sex       Sex
   activity  ActivityLevel
   updatedAt DateTime      @updatedAt
+}
+
+/// The key an iPhone Shortcut sends to import health data; one per user. Only its SHA-256 is
+/// stored, the key itself is shown once when created.
+model ImportToken {
+  userId     String    @id
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  /// The first characters, to tell keys apart in the UI
+  prefix     String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
 }

@@ -14,6 +14,7 @@ import {
 const day = (date: string, values: Partial<HealthDayView> = {}): HealthDayView => ({
   date,
   ...EMPTY_VALUES,
+  activeCalories: null,
   workouts: [],
   ...values,
 });
@@ -38,8 +39,8 @@ describe("summarize", () => {
       day("2026-12-01", {
         weight: 80.2,
         workouts: [
-          { id: "a", type: "RUN", minutes: 30, caloriesOut: 300 },
-          { id: "b", type: "STRENGTH", minutes: 45, caloriesOut: null },
+          { id: "a", type: "RUN", minutes: 30, caloriesOut: 300, imported: false },
+          { id: "b", type: "STRENGTH", minutes: 45, caloriesOut: null, imported: false },
         ],
       }),
     ]);
@@ -50,7 +51,7 @@ describe("summarize", () => {
   });
 
   it("counts a day with only a workout as logged", () => {
-    expect(summarize([day("2026-12-01", { workouts: [{ id: "a", type: "WALK", minutes: 20, caloriesOut: null }] })]).loggedDays).toBe(1);
+    expect(summarize([day("2026-12-01", { workouts: [{ id: "a", type: "WALK", minutes: 20, caloriesOut: null, imported: false }] })]).loggedDays).toBe(1);
   });
 });
 
