@@ -1,16 +1,20 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalorieCard } from "@/components/health/calorie-card";
 import { HealthChart } from "@/components/health/health-chart";
 import { HealthDayForm } from "@/components/health/health-day-form";
+import { HealthProfileForm } from "@/components/health/health-profile-form";
 import { HealthSummaryTiles } from "@/components/health/health-summary";
 import { WorkoutList } from "@/components/health/workout-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCalories, weightGoalChoices } from "@/lib/body-data";
 import { addDays, toDateKey } from "@/lib/dates";
+import { db } from "@/lib/db";
 import { formatNumber, formatWeekdayDateKey } from "@/lib/format";
-import { EMPTY_VALUES, editableDate, fillDays, HEALTH_EDIT_DAYS, isEmpty, summarize, type HealthDayView } from "@/lib/health";
+import { EMPTY_VALUES, editableDate, formKey, fillDays, HEALTH_EDIT_DAYS, isEmpty, summarize, type HealthDayView } from "@/lib/health";
 import { getHealthDays } from "@/lib/health-data";
 import { ENERGY_LABELS, WORKOUT_TYPE_LABEL } from "@/lib/labels";
 import { requireUserId } from "@/lib/session";
@@ -41,7 +45,12 @@ async function Health({ searchParams }: Pick<PageProps<"/health">, "searchParams
   const todayKey = toDateKey(today);
 
   const from = addDays(today, -(CHART_DAYS - 1));
-  const stored = await getHealthDays(userId, from, today);
+  const [stored, calories, profile, goalChoices] = await Promise.all([
+    getHealthDays(userId, from, today),
+    getCalories(userId, today),
+    db.healthProfile.findUnique({ where: { userId }, select: { heightCm: true, birthYear: true, sex: true, activity: true } }),
+    weightGoalChoices(userId),
+  ]);
   const days = fillDays(stored, from, today);
   const day = days.find((d) => d.date === dateKey)!;
   const week = summarize(days.slice(-7));
@@ -53,6 +62,7 @@ async function Health({ searchParams }: Pick<PageProps<"/health">, "searchParams
 
   return (
     <div className="flex flex-col gap-6">
+      {calories && <CalorieCard view={calories} profileHref="#profile" />}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle className="first-letter:uppercase">
@@ -69,7 +79,7 @@ async function Health({ searchParams }: Pick<PageProps<"/health">, "searchParams
           </div>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
-          <HealthDayForm key={dateKey} date={dateKey} values={day ?? EMPTY_VALUES} />
+          <HealthDayForm key={`${dateKey}:${formKey(day)}`} date={dateKey} values={day ?? EMPTY_VALUES} />
           <div className="flex flex-col gap-2">
             <h2 className="text-sm text-muted-foreground">Тренировки</h2>
             <WorkoutList key={dateKey} date={dateKey} workouts={day.workouts} />
@@ -105,6 +115,22 @@ async function Health({ searchParams }: Pick<PageProps<"/health">, "searchParams
       </section>
 
       <HistoryTable days={days} />
+
+      <section aria-labelledby="profile" className="flex scroll-mt-20 flex-col gap-3">
+        <div>
+          <h2 id="profile" className="text-lg font-semibold">
+            Данные для нормы калорий
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Если одна из целей — похудеть или набрать массу, по ним посчитаю, сколько есть в день.
+          </p>
+        </div>
+        <Card>
+          <CardContent>
+            <HealthProfileForm profile={profile} goals={goalChoices} />
+          </CardContent>
+        </Card>
+      </section>
     </div>
   );
 }

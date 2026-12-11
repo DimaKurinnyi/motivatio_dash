@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { CalorieCard } from "@/components/health/calorie-card";
 import { HealthDayForm } from "@/components/health/health-day-form";
 import { WorkoutList } from "@/components/health/workout-list";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { addDays, parseDateKey } from "@/lib/dates";
 import { formatNumber, plural } from "@/lib/format";
-import { EMPTY_VALUES, summarize } from "@/lib/health";
+import { EMPTY_VALUES, formKey, summarize } from "@/lib/health";
 import { getHealthDays } from "@/lib/health-data";
+import { getCalories } from "@/lib/body-data";
 
 /** Today's health check-in and workouts on the dashboard, with a one-line week summary. */
 export async function HealthCard({ userId, today }: { userId: string; today: string }) {
@@ -35,7 +37,8 @@ export async function HealthCard({ userId, today }: { userId: string; today: str
         </Link>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <HealthDayForm key={today} date={today} values={day ?? EMPTY_VALUES} />
+        {/* Keyed by the values too: a weigh-in logged on the goal card updates the form. */}
+        <HealthDayForm key={`${today}:${formKey(day)}`} date={today} values={day ?? EMPTY_VALUES} />
         <div className="flex flex-col gap-2">
           <h3 className="text-sm text-muted-foreground">Тренировки сегодня</h3>
           <WorkoutList date={today} workouts={day?.workouts ?? []} />
@@ -43,4 +46,10 @@ export async function HealthCard({ userId, today }: { userId: string; today: str
       </CardContent>
     </Card>
   );
+}
+
+/** The calorie budget, only when the plan has a body-weight goal. */
+export async function CalorieSection({ userId, today }: { userId: string; today: string }) {
+  const view = await getCalories(userId, parseDateKey(today)!);
+  return view ? <CalorieCard view={view} profileHref="/health#profile" /> : null;
 }

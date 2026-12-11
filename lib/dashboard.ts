@@ -3,6 +3,7 @@ import type { GoalType } from "@/generated/prisma/enums";
 import { planHeatmap, streak, type HeatCell, type Streak } from "@/lib/activity";
 import { getActivity } from "@/lib/activity-data";
 import { addDays, planPosition, toDateKey, weekRange, type PlanPosition } from "@/lib/dates";
+import { isBodyWeightGoal, mergeWeighIns, weightTrend } from "@/lib/body";
 import { db } from "@/lib/db";
 import { getJournal, type JournalEntryView } from "@/lib/journal";
 import { latestArchivedPlan } from "@/lib/plan";
@@ -45,7 +46,10 @@ export type MetricView = {
   unit: string;
   start: number;
   target: number;
+  /** The latest value; for a body-weight goal the 7-day average weight instead (see `trend`). */
   last: number | null;
+  /** `last` is the weight trend of a body-weight goal, not a single weigh-in. */
+  trend: boolean;
   logs: { id: string; date: string; value: number }[];
 };
 
@@ -99,7 +103,7 @@ const STREAK_LOOKBACK_DAYS = 400;
 
 export async function getDashboard(userId: string): Promise<DashboardView | null> {
   const [today, timeZone] = await Promise.all([getToday(), getTimeZone()]);
-  const [plan, previous, activity, journal] = await Promise.all([
+  const [plan, previous, activity, journal, diaryWeights] = await Promise.all([
     db.plan.findFirst({
       where: { userId, status: "ACTIVE" },
       include: {
@@ -119,7 +123,12 @@ export async function getDashboard(userId: string): Promise<DashboardView | null
     latestArchivedPlan(userId),
     getActivity(userId, addDays(today, -STREAK_LOOKBACK_DAYS), timeZone),
     getJournal(userId, { since: today, take: 1 }),
+    db.healthDay.findMany({
+      where: { userId, weight: { not: null }, date: { gte: addDays(today, -60), lte: today } },
+      select: { date: true, weight: true },
+    }),
   ]);
+  const diary = diaryWeights.map((d) => ({ date: toDateKey(d.date), value: d.weight! }));
   if (!plan) return null;
 
   const position = planPosition(plan.startDate, today);
@@ -151,14 +160,18 @@ export async function getDashboard(userId: string): Promise<DashboardView | null
     const tasksDue = milestones.reduce((sum, m) => sum + m.tasks.filter((t) => t.week < position.week).length, 0);
     const { startWeek } = goal;
 
+    const logs = goal.metricLogs.map((l) => ({ id: l.id, date: toDateKey(l.date), value: l.value }));
+    // A single weigh-in swings with water and salt, so a body-weight goal moves with the trend.
+    const trend = isBodyWeightGoal(goal);
     const metric: MetricView | null =
       goal.metricStart !== null && goal.metricTarget !== null
         ? {
             unit: goal.metricUnit ?? "",
             start: goal.metricStart,
             target: goal.metricTarget,
-            last: goal.metricLogs.at(-1)?.value ?? null,
-            logs: goal.metricLogs.map((l) => ({ id: l.id, date: toDateKey(l.date), value: l.value })),
+            last: trend ? weightTrend(mergeWeighIns(logs, diary)) : (logs.at(-1)?.value ?? null),
+            trend,
+            logs,
           }
         : null;
 

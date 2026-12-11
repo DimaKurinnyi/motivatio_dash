@@ -95,7 +95,9 @@ async function GoalDetail({ params }: Pick<PageProps<"/goals/[id]">, "params">) 
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>
               {isMetric
-                ? "прогресс по последнему замеру"
+                ? goal.metric?.trend
+                  ? "прогресс по среднему весу за 7 дней"
+                  : "прогресс по последнему замеру"
                 : `выполнено ${goal.tasksDone} из ${goal.tasksTotal} ${plural(goal.tasksTotal, ["задачи", "задач", "задач"])}`}
             </span>
             <PaceStatus
@@ -127,7 +129,8 @@ async function GoalDetail({ params }: Pick<PageProps<"/goals/[id]">, "params">) 
               {formatNumber(metric.last ?? metric.start)} <span className="text-base font-normal text-muted-foreground">{metric.unit}</span>
             </CardTitle>
             <CardDescription>
-              старт {formatNumber(metric.start)} · цель {formatNumber(metric.target)} {metric.unit}
+              {metric.trend && metric.last !== null && "среднее за 7 дней · "}старт {formatNumber(metric.start)} · цель{" "}
+              {formatNumber(metric.target)} {metric.unit}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">

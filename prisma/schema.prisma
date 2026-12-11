@@ -22,6 +22,7 @@ model User {
   proposal      PlanProposal?
   aiCalls       AiCall[]
   healthDays    HealthDay[]
+  healthProfile HealthProfile?
   workouts      Workout[]
   createdAt     DateTime         @default(now())
 }
@@ -131,6 +132,9 @@ model Goal {
   weeklyHours     Float?
   /// The plan week the goal starts in: 1, or later for a goal that replaced another mid-plan
   startWeek       Int              @default(1)
+  /// A body-weight goal (lose or gain): its metric syncs with the health diary's weight and drives
+  /// the calorie target. null = decide from the title and unit (lib/body.ts).
+  bodyWeight      Boolean?
   milestones      Milestone[]
   metricLogs      MetricLog[]
   habitLogs       HabitLog[]
@@ -259,4 +263,28 @@ model Workout {
   createdAt   DateTime    @default(now())
 
   @@index([userId, date])
+}
+
+enum Sex {
+  MALE
+  FEMALE
+}
+
+/// Everyday activity apart from logged workouts, for the calorie estimate.
+enum ActivityLevel {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  ACTIVE
+}
+
+/// What the calorie target needs besides weight: optional, filled in on the health page.
+model HealthProfile {
+  userId    String        @id
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  heightCm  Int
+  birthYear Int
+  sex       Sex
+  activity  ActivityLevel
+  updatedAt DateTime      @updatedAt
 }

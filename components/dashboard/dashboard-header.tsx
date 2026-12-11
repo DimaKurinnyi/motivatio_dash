@@ -100,7 +100,9 @@ function GoalProgressRow({ goal }: { goal: GoalView }) {
         <ProgressBar value={goal.progress} expected={goal.expected} size="sm" label={`Прогресс цели «${goal.title}»`} />
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {isMetric
-            ? "по последнему замеру"
+            ? goal.metric?.trend
+              ? "по среднему весу за 7 дней"
+              : "по последнему замеру"
             : `${goal.tasksDone} из ${goal.tasksTotal} ${plural(goal.tasksTotal, ["задачи", "задач", "задач"])}`}
           <PaceStatus
             progress={goal.progress}

@@ -71,6 +71,7 @@ export function GoalCardMetric({ goal, view }: CardProps) {
           {metric.last === null
             ? "замеров ещё нет"
             : `${change > 0 ? "+" : change < 0 ? "−" : "±"}${formatNumber(Math.abs(change))} ${metric.unit} от старта`}
+          {metric.trend && metric.last !== null && " · среднее за 7 дней"}
           {" · "}
           цель {formatNumber(metric.target)} {metric.unit}
         </p>
@@ -141,7 +142,9 @@ function GoalCardFrame({ goal, children }: { goal: GoalView; children: React.Rea
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>
             {isMetric
-              ? "прогресс по последнему замеру"
+              ? goal.metric?.trend
+                ? "прогресс по среднему весу за 7 дней"
+                : "прогресс по последнему замеру"
               : `выполнено ${goal.tasksDone} из ${goal.tasksTotal} ${plural(goal.tasksTotal, ["задачи", "задач", "задач"])}`}
           </span>
           <PaceStatus

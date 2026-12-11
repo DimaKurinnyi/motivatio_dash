@@ -50,6 +50,11 @@ export function isEmpty(values: HealthValues): boolean {
   return VALUE_KEYS.every((key) => values[key] === null);
 }
 
+/** A key that changes when any check-in value does, to reset a form showing them. */
+export function formKey(values: HealthValues | undefined): string {
+  return values ? VALUE_KEYS.map((key) => values[key] ?? "").join("|") : "";
+}
+
 /**
  * A day the diary may change: a valid date from `HEALTH_EDIT_DAYS - 1` days ago up to today.
  * Returns the date as UTC midnight, or null.

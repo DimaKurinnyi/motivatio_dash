@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { parseDateKey, PLAN_WEEKS } from "@/lib/dates";
+import { syncGoalToDiary } from "@/lib/body-data";
 import { db } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { getToday } from "@/lib/today";
@@ -80,13 +81,19 @@ export async function logMetric(goalId: string, value: number, dateKey: string):
   const date = await parseLogDate(dateKey, goal.plan.startDate);
   if ("error" in date) return date;
   await db.metricLog.create({ data: { goalId, value, date } });
+  await syncGoalToDiary(userId, goalId, date);
   return done();
 }
 
 export async function deleteMetricLog(logId: string): Promise<ActionResult> {
   const userId = await requireUserId();
-  const { count } = await db.metricLog.deleteMany({ where: { id: logId, goal: { plan: activePlan(userId) } } });
-  if (count === 0) return NOT_FOUND;
+  const log = await db.metricLog.findFirst({
+    where: { id: logId, goal: { plan: activePlan(userId) } },
+    select: { goalId: true, date: true },
+  });
+  if (!log) return NOT_FOUND;
+  await db.metricLog.delete({ where: { id: logId } });
+  await syncGoalToDiary(userId, log.goalId, log.date);
   return done();
 }
 
